@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <cstddef>
 #include <cstdio>
 #include <string>
 #include <exanic/exanic.h>
@@ -18,6 +19,10 @@
 // NOTE Do not change this without careful review and in compliance with risk controls
 #define DOGPATCH_FPGA_TOKEN_TIMEOUT_MS 5000
 #define DOGPATCH_NUM_FLOW_STEER_REG 8
+// Max TCP payload / order template size in bytes.  Must match P_MAX_PL_SZ/8 in the FPGA image
+// (dogpatch_p.sv); changing it moves the register map below.
+#define DOGPATCH_FPGA_MAX_PL_SZ 160
+#define DOGPATCH_FPGA_MAX_PL_WORDS (DOGPATCH_FPGA_MAX_PL_SZ/4)
 
 struct Exablaze {
     Exablaze();
@@ -158,13 +163,13 @@ typedef struct dogpatch_image_info_t {
    volatile uint32_t cache_expiry_ms;
    volatile uint32_t risk_expiry_ms; // max 16 bits
    volatile uint32_t reserved2;
-   volatile uint32_t order_template[DOGPATCH_FPGA_MAX_LEGS][32];
-   volatile uint32_t global_listen[3]; // 12 char
+   volatile uint32_t order_template[DOGPATCH_FPGA_MAX_LEGS][DOGPATCH_FPGA_MAX_PL_WORDS]; // word 32
+   volatile uint32_t global_listen[3]; // 12 char, word 152
    sources_t source_types[DOGPATCH_FPGA_MAX_SOURCE_TABLES];
-   volatile uint32_t reserved3[77];
-   volatile uint32_t toe_send_pl_meta;
+   volatile uint32_t reserved3[53];
+   volatile uint32_t toe_send_pl_meta; // word 256
    volatile uint32_t toe_send_flg;
-   volatile uint32_t toe_send_payload[32];
+   volatile uint32_t toe_send_payload[DOGPATCH_FPGA_MAX_PL_WORDS];
 } dogpatch_image_info_t;
 
 typedef struct dogpatch_mon_pkt_t {

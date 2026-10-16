@@ -434,32 +434,34 @@ void Dogpatch::set_mon_hdr(char * hdr, ssize_t len){
 }
 
 void Dogpatch::fetch_leg_tmpl(uint8_t leg, uint8_t * tmpl_out) {
-    for(int i = 0; i < 128/4; i++){
+    for(int i = 0; i < DOGPATCH_FPGA_MAX_PL_WORDS; i++){
         ((uint32_t*) tmpl_out)[i] = bswap_32(reg->order_template[leg][i]);
     }
 }
 
 bool Dogpatch::check_template(uint8_t leg, uint8_t * tmpl, ssize_t len) {
-    uint8_t expected[128];
-    memset(expected,0,128);
-    size_t copy_len = len > 128 ? 128 : len;
+    uint8_t expected[DOGPATCH_FPGA_MAX_PL_SZ];
+    memset(expected,0,DOGPATCH_FPGA_MAX_PL_SZ);
+    size_t copy_len = len > DOGPATCH_FPGA_MAX_PL_SZ ? DOGPATCH_FPGA_MAX_PL_SZ : len;
     memcpy(expected, tmpl, copy_len);
 
-    uint8_t actual[128];
+    uint8_t actual[DOGPATCH_FPGA_MAX_PL_SZ];
     fetch_leg_tmpl(leg, actual);
 
-    return memcmp(expected, actual, 128) == 0;
+    return memcmp(expected, actual, DOGPATCH_FPGA_MAX_PL_SZ) == 0;
 }
 
 bool Dogpatch::set_leg_tmpl(uint8_t leg, uint8_t * tmpl, ssize_t len) {
-    uint8_t buffer[128];
-    memset(buffer,0,128);
-    size_t copy_len = len > 128 ? 128 : len;
-    memcpy(buffer, tmpl, copy_len);
-    for(int i = 0; i < 128/4; i++){
+    if(len < 0 || len > DOGPATCH_FPGA_MAX_PL_SZ) {
+        return false;
+    }
+    uint8_t buffer[DOGPATCH_FPGA_MAX_PL_SZ];
+    memset(buffer,0,DOGPATCH_FPGA_MAX_PL_SZ);
+    memcpy(buffer, tmpl, len);
+    for(int i = 0; i < DOGPATCH_FPGA_MAX_PL_WORDS; i++){
         reg->order_template[leg][i] = bswap_32(((uint32_t*) buffer)[i]);
     }
-    reg->ctrl |= (len & 0x0FF) << 23;
+    reg->ctrl = (reg->ctrl & ~(0xFFu << 23)) | ((len & 0x0FF) << 23);
 
     return check_template(leg, tmpl, len);
 }
@@ -514,7 +516,8 @@ int Dogpatch::set_pkt_filter(uint8_t idx, dogpatch_pkt_filter_t * filter) {
 #define CTRL_EXC_MEMX (0x03 << 14)
 #define CTRL_EXC_MIAX (0x04 << 14)
 #define CTRL_EXC_UBS  (0x05 << 14)
-#define CTRL_EXC_BOE3 (0x06 << 14)
+#define CTRL_EXC_BOE3      (0x06 << 14) // NewOrderShortUSEquitiesV1
+#define CTRL_EXC_BOE3_LONG (0x07 << 14) // NewOrderUSEquitiesV1, 153 byte template
 
 void Dogpatch::setCacheExpiry(int milliseconds) {
   reg->cache_expiry_ms = milliseconds;
@@ -622,18 +625,22 @@ void Dogpatch::bootstrap(int exchange) {
 }
 
 void Dogpatch::send_blob(char * msg, size_t len, uint8_t session, bool pillar) {
-    uint32_t * pl_cpy = (uint32_t *) malloc(128*sizeof(char));
-    memset(pl_cpy,0,128*sizeof(char));
+    if(len > DOGPATCH_FPGA_MAX_PL_SZ) {
+        fprintf(stderr, "send_blob: length %zu exceeds %d bytes, dropped\n", len, DOGPATCH_FPGA_MAX_PL_SZ);
+        return;
+    }
+    uint32_t * pl_cpy = (uint32_t *) malloc(DOGPATCH_FPGA_MAX_PL_SZ);
+    memset(pl_cpy,0,DOGPATCH_FPGA_MAX_PL_SZ);
     memcpy(pl_cpy,msg,len);
 
     // Clear send flag
     reg->toe_send_flg = 0;
 
-    //  Length to a max of 128 | checksum
+    //  Length to a max of DOGPATCH_FPGA_MAX_PL_SZ | checksum
     reg->toe_send_pl_meta = (len << 16);
 
     // Copy data to FPGA
-    for(int i = 0; i<32;i++){
+    for(int i = 0; i<DOGPATCH_FPGA_MAX_PL_WORDS;i++){
         reg->toe_send_payload[i] = bswap_32(pl_cpy[i]);
     }
 
