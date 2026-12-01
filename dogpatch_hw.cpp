@@ -557,7 +557,7 @@ void Dogpatch::setActionType(uint8_t table, char types[12]) {
   reg->source_types[table].action[2] = types3;
 }
 
-void Dogpatch::bootstrap(int exchange) {
+void Dogpatch::bootstrap(int exchange, int subexch) {
     // Clear
     reg->ctrl = 0;
     for(int leg = 0; leg < DOGPATCH_FPGA_MAX_LEGS; leg++) {
@@ -579,7 +579,11 @@ void Dogpatch::bootstrap(int exchange) {
     reg->tcp_conn_en = 0;
     reg->ctrl &= ~CTRL_EXC_MASK; // Clear the Exchange
     if ((exchange == brokerNode::bzx) || (exchange == brokerNode::edgx) || (exchange == brokerNode::edga) || (exchange == brokerNode::byx)) {
-      reg->ctrl |= CTRL_EXC_BOE3;
+      if (subexch == 1) {
+        reg->ctrl |= CTRL_EXC_BOE3_LONG;
+      } else {
+        reg->ctrl |= CTRL_EXC_BOE3;
+      }
     } else if ((exchange == brokerNode::nyse) || (exchange == brokerNode::arca) || (exchange == brokerNode::natl) || (exchange == brokerNode::amer) || (exchange == brokerNode::chx)) {
       reg->ctrl |= CTRL_EXC_NYSE;
     } else if ((exchange == brokerNode::memx)) {
