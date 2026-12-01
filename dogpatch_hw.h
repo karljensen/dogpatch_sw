@@ -329,7 +329,7 @@ public:
     bool check_template(uint8_t leg, uint8_t *tmpl, ssize_t len);
     bool set_leg_tmpl(uint8_t leg, uint8_t *tmpl, ssize_t len);
     void set_v9p_10g(bool enable);
-    void bootstrap(int exchange = brokerNode::nasdaq); // default to nasdaq
+    void bootstrap(int exchange = brokerNode::nasdaq, int subexch = 0); // default to nasdaq, subexch generally not used except for bats boev3_long
     void send_blob(char * msg, size_t len, uint8_t session, bool pillar = false);
     void setCacheExpiry(int milliseconds);
     void setMaxOrdersPerSec(uint32_t orders);
